@@ -1059,6 +1059,8 @@ where
             };
             self.list.head = None;
             self.list.tail = None;
+            self.prev = None;
+            self.next = None;
             list
         }
     }
@@ -1106,6 +1108,8 @@ where
             };
             self.list.head = None;
             self.list.tail = None;
+            self.prev = None;
+            self.next = None;
             list
         }
     }
@@ -2160,6 +2164,42 @@ mod tests {
         list.cursor_mut().splice_after(inserted);
         assert_eq!(values(&list), [8, 6, 1, 2, 4, 5, 3, 7]);
         assert_eq!(list.front().get().unwrap().value, 8);
+    }
+
+    #[test]
+    fn split_at_null_cursor_resets_cached_neighbors() {
+        let values =
+            |list: &XorLinkedList<RcObjAdapter1>| list.iter().map(|x| x.value).collect::<Vec<_>>();
+
+        let mut list = XorLinkedList::new(RcObjAdapter1::new());
+        {
+            let mut cur = list.cursor_mut();
+            cur.insert_after(make_rc_obj(1));
+            let moved = cur.split_after();
+            assert_eq!(values(&moved), [1]);
+            // The cursor's list is now empty, so the null cursor must not
+            // remember the moved elements as its neighbors.
+            assert!(cur.peek_next().is_null());
+            assert!(cur.peek_prev().is_null());
+            drop(moved);
+            cur.move_next();
+            assert!(cur.is_null());
+            cur.insert_after(make_rc_obj(2));
+        }
+        assert_eq!(values(&list), [2]);
+
+        {
+            let mut cur = list.cursor_mut();
+            let moved = cur.split_before();
+            assert_eq!(values(&moved), [2]);
+            assert!(cur.peek_next().is_null());
+            assert!(cur.peek_prev().is_null());
+            drop(moved);
+            cur.move_prev();
+            assert!(cur.is_null());
+            cur.insert_before(make_rc_obj(3));
+        }
+        assert_eq!(values(&list), [3]);
     }
 
     #[test]
